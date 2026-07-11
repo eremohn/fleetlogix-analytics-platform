@@ -1,0 +1,14 @@
+# Archivos de entorno y credenciales
+.env
+ven/
+venv/
+__pycache__/
+*.pyc
+
+# Archivos generados (logs, resultados)
+*.log
+generation_summary.json
+
+# Archivos temporales
+*.tmp
+*.bak
