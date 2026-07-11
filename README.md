@@ -95,7 +95,7 @@ fleetlogix-analytics-platform/
 │   ├── A2-02_queries_analysis.sql        # 13 queries con EXPLAIN ANALYZE
 │   └── A2-03_optimization_indexes.sql    # 5 índices de optimización
 │
-├── fase-3/
+├── fase-3-data-warehouse/
 │   ├── A3-04_dimensional_model.sql       # Modelo estrella en Snowflake
 │   ├── A3-05_historical_load.py          # Carga histórica completa (full load)
 │   ├── A3-06_etl_pipeline.py             # ETL incremental diario (02:00 UTC)
@@ -103,7 +103,7 @@ fleetlogix-analytics-platform/
 │   ├── historical_load.log               # Log generado por A3-05
 │   └── etl_pipeline.log                  # Log generado por A3-06
 │
-├── fase-4/
+├── fase-4-aws-serverless/
 │   ├── A4-07_aws_setup.py                # Provisionamiento de servicios AWS
 │   └── A4-lambda_functions.py            # 4 funciones Lambda
 │
