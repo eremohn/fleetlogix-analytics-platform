@@ -81,7 +81,7 @@ fleetlogix-analytics-platform/
 │   ├── SF_paso_2_workspaces.png
 │   ├── SF_paso_3_add_new.png
 │   ├── SF_paso_4_sql_file.png
-│   └── SF_paso_6_seleccionar_run_all.png
+│   └── SF_paso_5_seleccionar_run_all.png
 │
 ├── fase-1-data-generation/
 │   ├── fleetlogix_db_schema.sql          # Esquema relacional (6 tablas)
@@ -113,6 +113,7 @@ fleetlogix-analytics-platform/
 │   ├── A3-04_dimensional_model.sql
 │   ├── A3-05_etl_pipeline_legacy.py
 │   ├── A4-lambda_functions_legacy.py
+│   ├── README.md                         # 
 │   └── fleetlogix_db_schema.sql
 │
 ├── .env.example                          # Plantilla de variables de entorno
@@ -212,10 +213,10 @@ failed       24.130   (6.03%)
 **Objetivo:** Diseñar e implementar un modelo estrella en Snowflake y construir un pipeline ETL automatizado que mantenga el DW actualizado diariamente.
 
 **Archivos clave:**
-- `fase-3/A3-04_dimensional_model.sql` — modelo estrella completo en Snowflake
-- `fase-3/A3-05_historical_load.py` — carga inicial completa (ejecutar una sola vez)
-- `fase-3/A3-06_etl_pipeline.py` — ETL incremental diario (programado a las 02:00 UTC)
-- `fase-3/verificacion_db_fleetlogix_SF.sql` — validación en Snowflake
+- `fase-3-data-warehouse/A3-04_dimensional_model.sql` — modelo estrella completo en Snowflake
+- `fase-3-data-warehouse/A3-05_historical_load.py` — carga inicial completa (ejecutar una sola vez)
+- `fase-3-data-warehouse/A3-06_etl_pipeline.py` — ETL incremental diario (programado a las 02:00 UTC)
+- `fase-3-data-warehouse/verificacion_db_fleetlogix_SF.sql` — validación en Snowflake
 
 **Modelo estrella:**
 
@@ -302,9 +303,11 @@ A3-06 (diario a las 02:00 UTC):
 
 **Objetivo:** Desplegar una arquitectura cloud que permita procesar datos de la flota en tiempo real mediante funciones Lambda, DynamoDB y API Gateway.
 
+> **Diagrama de referencia:** Consulta el [diagrama de arquitectura general](#arquitectura-general) al inicio del documento para visualizar cómo encaja esta fase en el pipeline completo.
+
 **Archivos clave:**
-- `fase-4/A4-07_aws_setup.py` — provisiona todos los servicios AWS en el orden correcto
-- `fase-4/A4-lambda_functions.py` — 4 funciones Lambda + función de despliegue automático
+- `fase-4-aws-serverless/A4-07_aws_setup.py` — provisiona todos los servicios AWS en el orden correcto
+- `fase-4-aws-serverless/A4-lambda_functions.py` — 4 funciones Lambda + función de despliegue automático
 
 **Servicios AWS aprovisionados:**
 
@@ -451,7 +454,7 @@ psql -U tu_usuario -d FleetLogix -f fase-2-sql-queries/A2-03_optimization_indexe
 #    Ver capturas en images/SF_paso_*.png
 
 # 2. Carga histórica completa (ejecutar UNA SOLA VEZ, ~15-30 min)
-cd fase-3
+cd fase-3-data-warehouse
 python A3-05_historical_load.py
 
 # 3. Verificar en Snowflake
@@ -464,7 +467,7 @@ python A3-06_etl_pipeline.py
 ### Fase 4 — AWS
 
 ```bash
-cd fase-4
+cd fase-4-aws-serverless
 
 # 1. Provisionar todos los servicios AWS (~10-15 min por RDS)
 python A4-07_aws_setup.py
@@ -509,16 +512,46 @@ dim_date, dim_time, dim_vehicle, dim_driver, dim_route, dim_customer
 
 ## Pipeline ETL
 
+El pipeline ETL opera en dos modos complementarios:
+
 ```
-PostgreSQL (RDS)
-    │
-    ├─ λ4 SincronizarDynamoDB (01:30 UTC) ──→ DynamoDB
-    │
-    └─ A3-06 ETL diario (02:00 UTC)
-           │
-           ├── Extracción: entregas del día anterior
-           ├── Transformación: Haversine, métricas, SCD Type 2, validaciones
-           └── Carga: fact_deliveries + daily_totals en Snowflake
+─── CARGA INICIAL (A3-05 · una sola vez) ───────────────────────────────────
+PostgreSQL  →  dim_date · dim_time · dim_vehicle · dim_driver
+            →  dim_route · dim_customer · fact_deliveries (paginado 10k)
+            →  UPDATE performance_category con datos reales
+
+─── ETL INCREMENTAL DIARIO (A3-06 · 02:00 UTC) ─────────────────────────────
+PostgreSQL  ──→  1. Extracción: entregas del día anterior (JOIN 3 tablas)
+                 2. Transformación: métricas + validaciones de calidad
+                 3. dim_date:     extensión si hay fechas nuevas
+                 4. dim_vehicle:  SCD2 (detecta cambios) + inserta nuevos
+                 5. dim_driver:   SCD2 (detecta cambios) + inserta nuevos
+                 6. dim_route:    inserta rutas nuevas
+                 7. dim_customer: MERGE nuevos + actualiza contadores
+                 8. fact_deliveries: carga con surrogate keys resueltas
+                 9. performance_category: recálculo post-carga
+                10. daily_totals: resumen del batch para reportes rápidos
+            ──→  Snowflake DW
+```
+
+**Responsabilidad por dimensión:**
+
+| Dimensión | A3-05 historical_load | A3-06 etl_pipeline |
+|---|---|---|
+| `dim_date` | Carga inicial completa | Extiende si hay fechas nuevas |
+| `dim_time` | Carga inicial (estática) | No toca |
+| `dim_vehicle` | Snapshot inicial SCD2 | SCD2 + inserta vehículos nuevos |
+| `dim_driver` | Snapshot inicial SCD2 | SCD2 + inserta conductores nuevos + recalcula `performance_category` |
+| `dim_route` | Carga inicial | Inserta rutas nuevas |
+| `dim_customer` | Carga inicial completa | MERGE nuevos + actualiza `total_deliveries` y categoría |
+| `fact_deliveries` | Full load paginado | Incremental con surrogate keys |
+| `daily_totals` | No crea | INSERT por batch |
+
+**Flujo nocturno coordinado con AWS:**
+
+```
+01:30 UTC  →  λ4 sincroniza RDS → DynamoDB (estado en tiempo real)
+02:00 UTC  →  A3-06 ETL diario: PostgreSQL → Snowflake DW
 ```
 
 **Métricas calculadas en cada entrega:**
