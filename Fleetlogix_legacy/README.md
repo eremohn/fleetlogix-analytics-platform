@@ -285,19 +285,19 @@ Los pasos 3-7 garantizan que cuando `load_facts()` ejecuta `_get_dimension_key_m
 
 ### Tabla comparativa final
 
-| Característica | Legacy | A3-06 primera versión | A3-06 final |
-|---|---|---|---|
-| Credenciales | Hardcodeadas | Variables de entorno | Variables de entorno |
-| `extract_daily_data` | `#TO DO#` | JOIN 3 tablas + filtro fecha | JOIN 3 tablas + filtro fecha |
-| `_calculate_daily_totals` | `#TO DO#` | CREATE + INSERT 6 KPIs | CREATE + INSERT 6 KPIs |
-| Surrogate key lookup | ❌ IDs directos | ❌ IDs directos | ✅ `_get_dimension_key_maps()` |
-| `dim_vehicle` SCD2 | ❌ | ❌ | ✅ actualiza + inserta nuevos |
-| `dim_driver` SCD2 | ⚠️ parcial | ⚠️ parcial | ✅ actualiza + inserta nuevos |
-| `dim_route` nuevas | ❌ | ❌ | ✅ `_sync_dim_route()` |
-| `dim_customer` | ✅ solo inserta | ✅ solo inserta | ✅ MERGE + actualiza contadores |
-| Nuevos miembros dim | ❌ omite entregas | ❌ omite entregas | ✅ inserta y continúa |
-| `performance_category` | ❌ | ❌ | ✅ recálculo post-carga |
-| `daily_totals` | `#TO DO#` | ✅ | ✅ |
+| Característica | Legacy | A3-06 final |
+|---|---|---|
+| Credenciales | Hardcodeadas |  Variables de entorno |
+| `extract_daily_data` | `#TO DO#` | JOIN 3 tablas + filtro fecha |
+| `_calculate_daily_totals` | `#TO DO#` |  CREATE + INSERT 6 KPIs |
+| Surrogate key lookup | ❌ IDs directos |  ✅ `_get_dimension_key_maps()` |
+| `dim_vehicle` SCD2 | ❌ | ✅ actualiza + inserta nuevos |
+| `dim_driver` SCD2 | ⚠️ parcial |  ✅ actualiza + inserta nuevos |
+| `dim_route` nuevas | ❌ |  ✅ `_sync_dim_route()` |
+| `dim_customer` | ✅ solo inserta |  ✅ MERGE + actualiza contadores |
+| Nuevos miembros dim | ❌ omite entregas |  ✅ inserta y continúa |
+| `performance_category` | ❌ |  ✅ recálculo post-carga |
+| `daily_totals` | `#TO DO#` |  ✅ |
 
 ---
 
